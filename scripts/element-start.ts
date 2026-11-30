@@ -59,6 +59,9 @@ const distDir = 'dist';
 const srcDir = 'src';
 const componentsDir = 'components';
 
+// Ensure dist exists before writing index.html, favicon.svg, main.js
+await mkdir(join(rootDir, distDir), { recursive: true });
+
 // Get local namespaces
 const localNamespaces = await getDirectories(join(rootDir, srcDir, componentsDir));
 // Get external namespaces; namespace, packageName

@@ -6,7 +6,7 @@ import { build } from 'esbuild';
 import { htmlDependentsPlugin } from './htmlDependentsPlugin.ts';
 import { rebuildNotifyPlugin } from './rebuildNotifyPlugin.ts';
 import { fileExists } from './fileExists.ts';
-import { copyFile, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { playgroundPlugin } from './playgroundPlugin.ts';
 import { createPlaygroundIndex } from './createPlaygroundIndex.ts';
@@ -49,6 +49,9 @@ const {
   navigation,
   external,
 } = config.default;
+
+// Ensure build exists before writing index.html, favicon.svg, main.js
+await mkdir(join(rootDir, buildDir), { recursive: true });
 
 // Get local namespaces
 const localNamespaces = await getDirectories(join(rootDir, srcDir, componentsDir));
