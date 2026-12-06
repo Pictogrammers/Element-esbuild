@@ -54,4 +54,15 @@ export default {
 
 Leaving off the `namespace` will treat the repo as a component library. Each component will be built individually instead of a single application. The component's `__examples__` folders will render as demo.
 
-Changes to the `/components/*` will sync to the `/publish/*` directory. This is by design so the publish directory can be linked with the `npm link` command.
+Component libraries publish from the repo root. Add an `exports` map so consumers can import `my-package/my/button` while the source stays in `src/components/`. Each `"./namespace/*"` key also tells `external` which namespaces the package provides.
+
+```json
+{
+  "files": ["src/components"],
+  "exports": {
+    "./my/*": "./src/components/my/*/*.ts"
+  }
+}
+```
+
+Run `npm link` from the repo root to test the library in another project.

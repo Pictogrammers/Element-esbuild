@@ -13,6 +13,7 @@ import { htmlDependentsPlugin } from '../scripts/htmlDependentsPlugin.ts';
 import { rebuildNotifyPlugin } from '../scripts/rebuildNotifyPlugin.ts';
 import { createPlaygroundIndex } from '../scripts/createPlaygroundIndex.ts';
 import { getDirectories } from './getDirectories.ts';
+import { getExternalNamespaces } from './getExternalNamespaces.ts';
 import { resolveExternal } from './resolveExternal.ts';
 
 interface CopyGroup {
@@ -34,7 +35,6 @@ const __dirname = dirname(__filename);
 const defaultDir = join(__dirname, '..', 'default');
 const configFile = 'element.config.ts';
 const rootDir = process.cwd();
-const publishDir = 'publish';
 const fullConfigPath = pathToFileURL(configFile);
 if (!(await fileExists(configFile))) {
   console.log(red('Missing element.config.ts in root.'), 'Add with content:');
@@ -65,14 +65,7 @@ await mkdir(join(rootDir, distDir), { recursive: true });
 // Get local namespaces
 const localNamespaces = await getDirectories(join(rootDir, srcDir, componentsDir));
 // Get external namespaces; namespace, packageName
-const externalNamespaces = new Map<string, string>();
-for (let packageName of (external ?? [])) {
-  const folders = await getDirectories(join(rootDir, nodeModulesDir, ...packageName.split('/')));
-  folders.forEach((namespace) => {
-    if (namespace === nodeModulesDir) { return; }
-    externalNamespaces.set(namespace, packageName);
-  });
-}
+const externalNamespaces = await getExternalNamespaces(rootDir, external);
 // Resolve node_modules
 //plugins.push(resolveExternal({
 //  external: external ?? [],
@@ -194,24 +187,29 @@ await ctx.rebuild();
   }
 });
 
+// Editors and tools save atomically through short-lived temp files (ex:
+// "file.ts.tmp.1234.abcd", vim ".swp", emacs "file~") that are renamed or
+// deleted right after, often before a copy can read them.
+const TEMP_FILE = /(\.tmp\.[^\\/]*|\.sw[px]|~)$/;
+
 // any change to src should trigger rebuild
 const watcher = chokidar.watch('src', {
   ignoreInitial: true, // Don't trigger on startup
+  ignored: (path: string) => TEMP_FILE.test(path),
 });
 
 watcher.on('all', async (event, path) => {
-  // Copy to publish folder for component projects
+  // An async listener's rejection would crash the dev server; log instead.
+  try {
+    await handleWatchEvent(event, path);
+  } catch (e) {
+    console.error(red('Watch failed:'), path, e);
+  }
+});
+
+const handleWatchEvent = async (event: string, path: string) => {
   if (!namespace) {
     const parts = path.split(sep);
-    if (parts.length > 4 && parts[0] === srcDir && parts[1] === componentsDir) {
-      const folder = dirname(join(rootDir, publishDir, ...parts.slice(2)));
-      if (!(await folderExists(folder))) {
-        console.log(`Creating publish/"${parts.slice(2, -1).join('/')}"`);
-        await mkdir(folder, { recursive: true });
-      }
-      console.log(`Copy "${parts.slice(2).join('/')}" to publish/*`);
-      await copyFile(join(rootDir, ...parts), join(rootDir, publishDir, ...parts.slice(2)));
-    }
     // non destructive
     if (event === 'change' || event === 'add') {
       (copy ?? []).forEach(async ({ from, to, exclude }: CopyGroup) => {
@@ -235,7 +233,7 @@ watcher.on('all', async (event, path) => {
   } catch (e) {
     console.error('Rebuild failed:', e);
   }
-});
+};
 
 let { port } = await ctx.serve({
   servedir: distDir,

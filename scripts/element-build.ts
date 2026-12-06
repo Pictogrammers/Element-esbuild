@@ -11,6 +11,7 @@ import { dirname, join } from 'node:path';
 import { playgroundPlugin } from './playgroundPlugin.ts';
 import { createPlaygroundIndex } from './createPlaygroundIndex.ts';
 import { getDirectories } from './getDirectories.ts';
+import { getExternalNamespaces } from './getExternalNamespaces.ts';
 import { resolveExternal } from './resolveExternal.ts';
 
 const plugins = [rebuildNotifyPlugin];
@@ -56,14 +57,7 @@ await mkdir(join(rootDir, buildDir), { recursive: true });
 // Get local namespaces
 const localNamespaces = await getDirectories(join(rootDir, srcDir, componentsDir));
 // Get external namespaces; namespace, packageName
-const externalNamespaces = new Map<string, string>();
-for (let packageName of (external ?? [])) {
-  const folders = await getDirectories(join(rootDir, nodeModulesDir, ...packageName.split('/')));
-  folders.forEach((namespace) => {
-    if (namespace === nodeModulesDir) { return; }
-    externalNamespaces.set(namespace, packageName);
-  });
-}
+const externalNamespaces = await getExternalNamespaces(rootDir, external);
 
 // Autoload referenced html elements
 plugins.push(htmlDependentsPlugin({
